@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect, useCallback, useMemo } from 'react';
-import { copyBase64ImageToClipboard, mergeSnapOptions, normalizeRectangle } from './methods';
+import { copyBase64ImageToClipboard, isInteractiveElement, mergeSnapOptions, normalizeRectangle } from './methods';
 
 type HelperText<T extends boolean> = {
     show: T
@@ -137,6 +137,8 @@ export const useCanvasSnap = (
             layer.style.inset = '0';
             layer.style.zIndex = '10';
             layer.style.background = 'transparent';
+            // Let a finger draw instead of scrolling the page
+            layer.style.touchAction = 'none';
 
             const ctx = layer.getContext('2d');
             if (ctx) {
@@ -217,34 +219,45 @@ export const useCanvasSnap = (
             return;
         };
 
-        const handleMouseDown = (event: MouseEvent) => {
-
+        // Position on the canvas, adjusted for scaling and DPR, and kept inside it
+        const getPoint = (event: PointerEvent) => {
             const rect = layerCanvas.getBoundingClientRect();
+            const x = (event.clientX - rect.left) * (layerCanvas.width / rect.width);
+            const y = (event.clientY - rect.top) * (layerCanvas.height / rect.height);
 
-            // Adjust for both scaling and DPR
-            const scaleX = (layerCanvas.width / rect.width);
-            const scaleY = (layerCanvas.height / rect.height);
+            return {
+                x: Math.min(Math.max(x, 0), layerCanvas.width),
+                y: Math.min(Math.max(y, 0), layerCanvas.height)
+            };
+        };
 
-            const x = (event.clientX - rect.left) * scaleX;
-            const y = (event.clientY - rect.top) * scaleY;
+        const handlePointerDown = (event: PointerEvent) => {
+            // Ignore other mouse buttons and additional fingers
+            if (event.button !== 0 || !event.isPrimary) return;
 
-            setRectCoords(prev => ({ ...prev, x, y }));
+            // Keep receiving moves when the pointer leaves the canvas
+            try {
+                layerCanvas.setPointerCapture(event.pointerId);
+            } catch {
+                // The pointer is already gone
+            }
+
+            // Start over: drop the previous selection
+            ctx.clearRect(0, 0, layerCanvas.width, layerCanvas.height);
+            ctx.fillStyle = defaultOption.rect?.outterBackgroundColor!;
+            ctx.fillRect(0, 0, layerCanvas.width, layerCanvas.height);
+
+            setRectCoords({ ...getPoint(event), width: 0, height: 0 });
             setIsDrawing(true);
         };
 
-        const handleMouseMove = (event: MouseEvent) => {
-            if (!isDrawing) return;
+        const handlePointerMove = (event: PointerEvent) => {
+            if (!isDrawing || !event.isPrimary) return;
 
             const rect = layerCanvas.getBoundingClientRect();
 
             const { x: X, y: Y } = rectCoords;
-
-            // Adjust for both scaling and DPR
-            const scaleX = (layerCanvas.width / rect.width);
-            const scaleY = (layerCanvas.height / rect.height);
-
-            const x = (event.clientX - rect.left) * scaleX;
-            const y = (event.clientY - rect.top) * scaleY;
+            const { x, y } = getPoint(event);
 
             const width = x - X;
             const height = y - Y;
@@ -419,18 +432,22 @@ export const useCanvasSnap = (
 
         };
 
-        const handleMouseUp = () => {
+        const handlePointerEnd = (event: PointerEvent) => {
+            if (!event.isPrimary) return;
             setIsDrawing(false);
         };
 
         // press enter
         const handlePressKey = async (e: KeyboardEvent) => {
-            // prevent default behaviour
-            e.preventDefault();
-
             if (e.key === 'Enter') {
 
                 if (rectCoords.height === 0 || rectCoords.width === 0) return;
+
+                // Enter belongs to the focused field, button or link
+                if (isInteractiveElement(e.target)) return;
+
+                // Only the key used here is blocked, the others keep working
+                e.preventDefault();
 
                 // create snapshot
                 const snapshot: SnapshotProps = {
@@ -468,16 +485,18 @@ export const useCanvasSnap = (
         }
 
         // Add event listeners
-        layerCanvas.addEventListener('mousedown', handleMouseDown);
-        layerCanvas.addEventListener('mousemove', handleMouseMove);
-        layerCanvas.addEventListener('mouseup', handleMouseUp);
-        document.body.addEventListener("keydown", handlePressKey, { passive: false });
+        layerCanvas.addEventListener('pointerdown', handlePointerDown);
+        layerCanvas.addEventListener('pointermove', handlePointerMove);
+        layerCanvas.addEventListener('pointerup', handlePointerEnd);
+        layerCanvas.addEventListener('pointercancel', handlePointerEnd);
+        document.body.addEventListener("keydown", handlePressKey);
 
         // Cleanup event listeners
         return () => {
-            layerCanvas.removeEventListener('mousedown', handleMouseDown);
-            layerCanvas.removeEventListener('mousemove', handleMouseMove);
-            layerCanvas.removeEventListener('mouseup', handleMouseUp);
+            layerCanvas.removeEventListener('pointerdown', handlePointerDown);
+            layerCanvas.removeEventListener('pointermove', handlePointerMove);
+            layerCanvas.removeEventListener('pointerup', handlePointerEnd);
+            layerCanvas.removeEventListener('pointercancel', handlePointerEnd);
             // remove key press
             document.body.removeEventListener("keydown", handlePressKey);
         };

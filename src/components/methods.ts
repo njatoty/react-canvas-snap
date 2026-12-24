@@ -109,3 +109,17 @@ export const normalizeRectangle = (rect: RectCoords): RectCoords => {
 
     return { x, y, width, height };
 }
+
+/**
+ * Tells whether an event comes from an element that has its own use for the keyboard,
+ * such as a form field, a button or a link.
+ *
+ * @param {EventTarget | null} target - The target of the event.
+ * @returns {boolean} - True if the element, or one of its parents, is interactive.
+ */
+export const isInteractiveElement = (target: EventTarget | null): boolean => {
+    if (!(target instanceof HTMLElement)) return false;
+
+    return target.isContentEditable
+        || target.closest('a[href], button, input, select, textarea, summary') !== null;
+}
