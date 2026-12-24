@@ -41,4 +41,12 @@ export declare const mergeSnapOptions: (target: CanvasSnapOptions, source: Canva
  * @returns {Object} - A normalized rectangle object with positive width and height.
  */
 export declare const normalizeRectangle: (rect: RectCoords) => RectCoords;
+/**
+ * Tells whether an event comes from an element that has its own use for the keyboard,
+ * such as a form field, a button or a link.
+ *
+ * @param {EventTarget | null} target - The target of the event.
+ * @returns {boolean} - True if the element, or one of its parents, is interactive.
+ */
+export declare const isInteractiveElement: (target: EventTarget | null) => boolean;
 //# sourceMappingURL=methods.d.ts.map

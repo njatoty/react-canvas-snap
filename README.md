@@ -10,7 +10,7 @@
 ## Features
 
 - Allows users to capture a specific region of a canvas.
-- Interactive selection area with the mouse cursor.
+- Interactive selection area with a mouse, a finger or a pen.
 - Easy to integrate into React applications.
 
 ## Installation
@@ -156,6 +156,9 @@ The canvas drawing tool supports key press events to enhance user interaction:
 2. **Capture Image with Enter Key**
    - After completing a drawing (drawing a rectangle), you can press the **Enter** key.
    - This will **trigger the snapshot callback** and provide the current image of the canvas as a snapshot.
+   - When a field, a button or a link is focused, `Enter` keeps its usual behavior.
+
+Other keys are left to the page. On touch screens, dragging on the canvas draws the selection instead of scrolling while drawing is enabled.
 
 ### Example Usage:
 
